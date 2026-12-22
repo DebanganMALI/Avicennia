@@ -3,7 +3,6 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/DebanganMALI/Avicennia/actions/workflows/ci.yml"><img src="https://github.com/DebanganMALI/Avicennia/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <img src="https://img.shields.io/badge/datapath-eBPF%20%2F%20XDP-0f766e" alt="eBPF / XDP">
   <img src="https://img.shields.io/badge/Rust-1.95%2B-b45309" alt="Rust 1.95+">
   <img src="https://img.shields.io/badge/kernel-6.8%2B-334155" alt="Linux 6.8+">
