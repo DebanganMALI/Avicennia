@@ -1,0 +1,16 @@
+<!doctype html><html><head><meta charset=utf-8><title>Avicennia</title>
+<style>body{font-family:system-ui;margin:2rem;background:#0f1115;color:#e6e6e6}
+h1{font-size:1.2rem}table{border-collapse:collapse}td{padding:.2rem .8rem;border-bottom:1px solid #222}
+.n{text-align:right;font-variant-numeric:tabular-nums}</style></head><body>
+<h1>Avicennia — live</h1><div id=app>loading…</div>
+<script>async function tick(){
+let t=await (await fetch('/metrics?'+Date.now())).text();let m={};
+t.split('\n').forEach(l=>{let x=l.match(/^(avicennia_[a-z_]+)(?:{[^}]*reason="([a-z0-9_]+)"|{[^}]*kind="([a-z0-9_]+)")?}?\s+([0-9.]+)/);
+if(x)m[(x[2]||x[3]||x[1])]=x[4];});
+let rows=[['Admitted',m['avicennia_admitted_total']],['Blocked',m['avicennia_blocked_total']],
+['T0 unknown',m['queries_t0']],['T1 returning',m['queries_t1']],['T2 proven',m['queries_t2']],
+['Drops: source',m['drop_source']],['Drops: prefix',m['drop_prefix']],['Drops: pool',m['drop_pool']],
+['Drops: heavy',m['drop_heavy']],['Slips (TX)',m['tx_slip']],['Cookie OK',m['cookie_ok']],
+['TCP proofs',m['proofs']],['NXDOMAIN ratio',m['avicennia_nxdomain_ratio']]];
+document.getElementById('app').innerHTML='<table>'+rows.map(r=>'<tr><td>'+r[0]+'</td><td class=n>'+(r[1]||'0')+'</td></tr>').join('')+'</table>';
+}tick();setInterval(tick,1000);</script></body></html>
