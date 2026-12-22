@@ -1,0 +1,27 @@
+[package]
+name = "avi-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+description = "DNS-aware XDP rate limiter for DNS query floods"
+
+[[bin]]
+name = "avi"
+path = "src/main.rs"
+
+[dependencies]
+avi-core.workspace = true
+clap.workspace = true
+anyhow.workspace = true
+libbpf-rs.workspace = true
+libbpf-sys = "1.5"
+toml.workspace = true
+libc = "0.2"
+ratatui.workspace = true
+crossterm.workspace = true
+
+[lints]
+workspace = true
