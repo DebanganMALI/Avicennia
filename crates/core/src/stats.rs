@@ -83,7 +83,7 @@ impl Stats {
         .sum()
     }
 
-    /// Total queries dropped or slipped.
+    /// Total queries dropped or slipped; a slip already counts under its drop reason.
     pub fn blocked(&self) -> u64 {
         [
             "drop_deny",
@@ -93,7 +93,6 @@ impl Stats {
             "drop_prefix",
             "drop_pool",
             "drop_heavy",
-            "tx_slip",
         ]
         .iter()
         .map(|n| self.get(n))
@@ -151,6 +150,17 @@ mod tests {
     #[test]
     fn obs_count_matches_enum() {
         assert_eq!(OBS.len(), 5);
+    }
+
+    #[test]
+    fn slips_count_once() {
+        let mut s = Stats {
+            c: vec![0; REASONS.len()],
+        };
+        for (name, n) in [("drop_heavy", 9), ("tx_slip", 3)] {
+            s.c[REASONS.iter().position(|r| *r == name).unwrap()] = n;
+        }
+        assert_eq!(s.blocked(), 9);
     }
 
     #[test]
