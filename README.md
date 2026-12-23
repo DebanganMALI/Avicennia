@@ -40,7 +40,7 @@ make setup ROLE=target   # clang, libbpf, bpftool, Rust, Unbound
 make build
 make test test-c
 make verify              # load through the kernel verifier
-sudo make e2e            # smoke test on one machine
+make e2e                 # smoke test on one machine
 ```
 
 ## Use
