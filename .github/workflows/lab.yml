@@ -1,25 +1,33 @@
-# Kernel-level checks that need a real BPF-capable kernel and root.
-# Runs ONLY on a self-hosted runner you register on your Ubuntu target VM
-# with the labels: self-hosted, linux, avicennia-lab.
+# Loads the datapath into a real kernel and runs live traffic through it.
 name: lab
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["bpf/**", "crates/**", "lab/**", ".github/workflows/lab.yml"]
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
 
 jobs:
-  verify:
-    name: kernel verifier + e2e
-    runs-on: [self-hosted, linux, avicennia-lab]
+  kernel:
+    name: live kernel tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
-      - name: Build BPF object and binaries
+      - name: Install build deps
+        run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends clang llvm libbpf-dev libelf-dev zlib1g-dev pkg-config iproute2
+      - name: Install pinned toolchain
+        run: rustup toolchain install
+      - name: Build
         run: make build
-      - name: Remove any stale verifier test pin
-        run: sudo rm -f /sys/fs/bpf/avicennia_verify
-      - name: Load the datapath through the kernel verifier
-        run: make verify
-      - name: Remove the verifier test pin
-        if: always()
-        run: sudo rm -f /sys/fs/bpf/avicennia_verify
-      - name: Single-host netns smoke test
-        run: sudo make e2e
+      - name: Smoke test
+        run: uname -r && make e2e
+      - name: Red-team checks
+        if: success() || failure()
+        run: make redteam
