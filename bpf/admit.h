@@ -105,7 +105,7 @@ int avicennia_xdp(struct xdp_md *ctx)
 
 	__u32 cur_est = 0, prev_est = 0;
 	if (tier == AV_T0)
-		av_sketch_hit(cfg->epoch, &p.src, &cur_est, &prev_est);
+		av_sketch_hit(now, &p.src, &cur_est, &prev_est);
 
 	/* CALM: admit everything, learn who returns politely. */
 	if (cfg->mode == AV_MODE_CALM) {
