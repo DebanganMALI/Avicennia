@@ -1,4 +1,4 @@
-//! Controller loop: watches the observer, moves between CALM/GUARD/SIEGE, rotates the sketch epoch.
+//! Controller loop: watches the observer, moves between CALM/GUARD/SIEGE, reprices zones.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -52,7 +52,6 @@ pub fn run(policy: Policy, algo: Algo, shadow: bool, seconds: u64) -> Result<()>
 
     let cap = policy.capacity_qps.max(1.0);
     let mut mode = Mode::Guard;
-    let mut epoch = 1u32;
     let mut stable_since = Instant::now();
     let mut last = Stats::read().unwrap_or_default();
     let mut last_t = Instant::now();
@@ -91,13 +90,9 @@ pub fn run(policy: Policy, algo: Algo, shadow: bool, seconds: u64) -> Result<()>
             stable_since = Instant::now();
         }
 
-        // Rotate the sketch window roughly every 5s so estimates track recent traffic.
-        if start.elapsed().as_secs().is_multiple_of(5) {
-            epoch = epoch.wrapping_add(1);
-        }
         refresh_zone_costs(&policy);
 
-        let cfg = Config::from_policy(&policy, algo, mode, shadow, epoch);
+        let cfg = Config::from_policy(&policy, algo, mode, shadow);
         let _ = maps::write_config(&cfg);
         last = now;
         last_t = Instant::now();

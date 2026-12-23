@@ -187,7 +187,7 @@ fn up(a: UpArgs) -> Result<()> {
     let mode = Mode::parse(&a.mode)?;
     let policy = load_policy(&a.config)?;
     datapath::attach(&a.iface, BPF_OBJ)?;
-    let cfg = avi_core::config::Config::from_policy(&policy, algo, mode, a.shadow, 1);
+    let cfg = avi_core::config::Config::from_policy(&policy, algo, mode, a.shadow);
     maps::write_config(&cfg)?;
     println!(
         "avi up on {} algo={} mode={} shadow={}",
@@ -321,7 +321,6 @@ fn write_config_only(a: ConfigArgs) -> Result<()> {
         parse_algo(&a.algo)?,
         Mode::parse(&a.mode)?,
         a.shadow,
-        1,
     );
     maps::write_config(&cfg)?;
     println!("config written: algo={} mode={}", a.algo, a.mode);

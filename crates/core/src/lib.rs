@@ -105,8 +105,7 @@ pub fn parse_hex16(hex: &str) -> Result<[u8; 16]> {
 }
 
 /// Size of the datapath config struct, mirrored in config.rs.
-pub const CONFIG_SIZE: usize = 184;
-const _: () = assert!(CONFIG_SIZE == 184);
+pub const CONFIG_SIZE: usize = 176;
 
 /// Size of one per-source value, mirrored by av_src in C.
 pub const SRC_SIZE: usize = size_of::<u64>() * 4 + size_of::<u32>() * 2;

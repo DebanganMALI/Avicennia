@@ -1,4 +1,4 @@
-//! Runtime policy: human-facing rates in `Policy`, packed to the 184-byte datapath `Config`.
+//! Runtime policy: human-facing rates in `Policy`, packed to the 176-byte datapath `Config`.
 
 use anyhow::{Result, bail};
 use serde::{Deserialize, Serialize};
@@ -161,7 +161,6 @@ pub struct Config {
     pub mode: u32,
     pub shadow: u32,
     pub slip_k: u32,
-    pub epoch: u32,
     pub t0_heavy: u32,
     pub promote_min: u32,
     pub promote_max: u32,
@@ -184,7 +183,7 @@ pub struct Config {
 
 impl Config {
     /// Builds a datapath config from an operator policy, algorithm and mode.
-    pub fn from_policy(p: &Policy, algo: Algo, mode: Mode, shadow: bool, epoch: u32) -> Config {
+    pub fn from_policy(p: &Policy, algo: Algo, mode: Mode, shadow: bool) -> Config {
         let cap = p.capacity_qps.max(1.0);
         let proven = cap * p.proven_share.clamp(0.0, 1.0);
         let rest = (cap - proven).max(0.0);
@@ -213,7 +212,6 @@ impl Config {
             mode: mode.raw(),
             shadow: shadow as u32,
             slip_k: p.slip_k,
-            epoch,
             t0_heavy: p.heavy_threshold,
             promote_min: p.promote_min,
             promote_max: p.promote_max,
@@ -235,7 +233,7 @@ impl Config {
         }
     }
 
-    /// Serializes to the 184-byte little-endian layout the datapath expects.
+    /// Serializes to the 176-byte little-endian layout the datapath expects.
     pub fn to_bytes(&self) -> [u8; crate::CONFIG_SIZE] {
         let mut b = [0u8; crate::CONFIG_SIZE];
         let mut o = 0usize;
@@ -248,7 +246,6 @@ impl Config {
             self.mode,
             self.shadow,
             self.slip_k,
-            self.epoch,
             self.t0_heavy,
             self.promote_min,
             self.promote_max,
@@ -257,7 +254,6 @@ impl Config {
             self.cost_do,
             self.cost_big,
             self.learn_in_calm,
-            0,
         ] {
             w32(&mut b, &mut o, v);
         }
@@ -295,9 +291,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn config_is_184_bytes() {
-        let c = Config::from_policy(&Policy::default(), Algo::Avicennia, Mode::Guard, false, 0);
-        assert_eq!(c.to_bytes().len(), 184);
+    fn config_is_176_bytes() {
+        let c = Config::from_policy(&Policy::default(), Algo::Avicennia, Mode::Guard, false);
+        assert_eq!(c.to_bytes().len(), 176);
     }
 
     #[test]
@@ -309,7 +305,7 @@ mod tests {
     #[test]
     fn proven_pool_gets_its_share() {
         let p = Policy::default();
-        let c = Config::from_policy(&p, Algo::Avicennia, Mode::Siege, false, 1);
+        let c = Config::from_policy(&p, Algo::Avicennia, Mode::Siege, false);
         // Proven share is largest here, so its per-unit increment is smallest.
         assert!(c.pool_ns[2] < c.pool_ns[0]);
     }
@@ -317,8 +313,8 @@ mod tests {
     #[test]
     fn siege_throttles_unknown_not_proven() {
         let p = Policy::default();
-        let guard = Config::from_policy(&p, Algo::Avicennia, Mode::Guard, false, 1);
-        let siege = Config::from_policy(&p, Algo::Avicennia, Mode::Siege, false, 1);
+        let guard = Config::from_policy(&p, Algo::Avicennia, Mode::Guard, false);
+        let siege = Config::from_policy(&p, Algo::Avicennia, Mode::Siege, false);
         // SIEGE slows the unknown pool and per-source (larger ns per unit) ...
         assert!(siege.pool_ns[0] > guard.pool_ns[0]);
         assert!(siege.src_ns[1] > guard.src_ns[1]);

@@ -129,7 +129,6 @@ struct av_config {
 	__u32 mode;
 	__u32 shadow;
 	__u32 slip_k;
-	__u32 epoch;
 	__u32 t0_heavy;
 	__u32 promote_min;
 	__u32 promote_max;
@@ -138,7 +137,6 @@ struct av_config {
 	__u32 cost_do;
 	__u32 cost_big;
 	__u32 learn_in_calm;
-	__u32 pad;
 	__u64 pool_ns[AV_TIERS];
 	__u64 pool_burst_ns[AV_TIERS];
 	__u64 src_ns[AV_TIERS];
@@ -151,6 +149,6 @@ struct av_config {
 	__u64 t2_ttl_ns;
 };
 
-#define AV_CONFIG_SIZE 184
+#define AV_CONFIG_SIZE 176
 
 #endif /* AVICENNIA_SHARED_H */
