@@ -38,7 +38,7 @@ jobs:
         run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends clang llvm libbpf-dev libelf-dev zlib1g-dev pkg-config
       - name: Install pinned toolchain
         run: rustup toolchain install
-      - uses: actions/cache@v4
+      - uses: actions/cache@v5
         with:
           path: |
             ~/.cargo/registry
