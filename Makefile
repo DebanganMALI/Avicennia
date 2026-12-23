@@ -41,9 +41,11 @@ rust: ## Build release binaries
 test: ## Run Rust unit tests
 	cargo test --workspace --locked
 
-test-c: ## Run userspace parser tests
+test-c: ## Run userspace tests of the datapath headers
 	$(CLANG) -O1 -g -I/usr/include/$(MULTIARCH) -Ibpf -o $(BPF_OUT)/parse_test tests/bpf/parse_test.c
 	$(BPF_OUT)/parse_test
+	$(CLANG) -O1 -g -I/usr/include/$(MULTIARCH) -Ibpf -o $(BPF_OUT)/window_test tests/bpf/window_test.c
+	$(BPF_OUT)/window_test
 
 e2e: build ## Single-host netns smoke test (needs root)
 	sudo bash lab/netns/e2e.sh
