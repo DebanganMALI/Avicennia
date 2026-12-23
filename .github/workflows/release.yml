@@ -1,0 +1,38 @@
+# Build artifacts and publish a GitHub Release when a version tag (v*) is pushed.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  release:
+    name: build + publish release
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install build deps
+        run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends clang llvm libbpf-dev libelf-dev zlib1g-dev pkg-config
+      - name: Install pinned toolchain
+        run: rustup toolchain install
+      - name: Build BPF object and release binaries
+        run: make build
+      - name: Package artifacts
+        run: |
+          mkdir -p dist
+          cp target/release/avi target/release/avi-gen target/release/avi-bench dist/
+          cp target/bpf/avicennia.bpf.o dist/
+          tar -C dist -czf avicennia-${{ github.ref_name }}-x86_64-linux.tar.gz .
+      - name: Publish release
+        uses: softprops/action-gh-release@v3
+        with:
+          name: Avicennia ${{ github.ref_name }}
+          generate_release_notes: true
+          files: |
+            avicennia-${{ github.ref_name }}-x86_64-linux.tar.gz
