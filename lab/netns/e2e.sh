@@ -14,6 +14,11 @@ SRV_IP=10.80.0.1
 CLI_IP=10.80.0.2
 IFACE=avveths
 
+# Prints one ingress counter.
+counter() {
+	"$AVI" stats --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["ingress"][sys.argv[1]])' "$1"
+}
+
 cleanup() {
 	"$AVI" down -i "$IFACE" >/dev/null 2>&1
 	ip netns del "$CLI_NS" 2>/dev/null
@@ -97,8 +102,15 @@ echo
 
 echo "== server counters"
 "$AVI" stats || fail "cannot read counters"
-blocked=$("$AVI" stats --json | python3 -c 'import json,sys; d=json.load(sys.stdin)["ingress"]; print(sum(v for k,v in d.items() if k.startswith("drop_") or k == "tx_slip"))')
-[ "${blocked:-0}" -gt 0 ] || fail "flood was never filtered"
+heavy=$(counter drop_heavy)
+[ "${heavy:-0}" -gt 0 ] || fail "flood was never filtered"
+echo
+
+echo "== 3) the flooding address slows down (expect it to be let back in)"
+sleep 11
+heavy=$(counter drop_heavy)
+ip netns exec "$CLI_NS" "$GEN" run --server "$SRV_IP" --scenario single --pps 20 --probe-qps 10 --secs 3 --seed 1
+[ "$(counter drop_heavy)" = "$heavy" ] || fail "old counts still block a quiet source"
 echo
 echo "== why the flooder vs a fresh IP"
 "$AVI" why "$CLI_IP"
