@@ -84,13 +84,16 @@ pub fn attach(iface: &str, obj_bytes: &[u8]) -> Result<()> {
     Ok(())
 }
 
-/// Detaches the XDP program and removes the tc clsact qdisc (and the observer with it).
+/// Detaches the XDP program and the tc egress observer.
 pub fn detach(iface: &str) -> Result<()> {
     let idx = ifindex(iface)?;
     let _ = detach_xdp(idx);
-    // Removing the clsact qdisc takes the egress observer filter down cleanly.
+    // Remove only our own filter; other tools may share the clsact qdisc.
     let _ = std::process::Command::new("tc")
-        .args(["qdisc", "del", "dev", iface, "clsact"])
+        .args([
+            "filter", "del", "dev", iface, "egress", "pref", "1", "handle", "1", "bpf",
+        ])
+        .stderr(std::process::Stdio::null())
         .status();
     Ok(())
 }
