@@ -30,6 +30,17 @@ pub fn write_config(cfg: &Config) -> Result<()> {
     Ok(())
 }
 
+/// Monotonic time in ns, the same clock the datapath stamps entries with.
+#[allow(unsafe_code)]
+fn now_ns() -> u64 {
+    let mut ts = libc::timespec {
+        tv_sec: 0,
+        tv_nsec: 0,
+    };
+    unsafe { libc::clock_gettime(libc::CLOCK_MONOTONIC, &mut ts) };
+    ts.tv_sec as u64 * 1_000_000_000 + ts.tv_nsec as u64
+}
+
 /// Looks up a source's state in T1 and returns (strikes, queries, banned) if present.
 pub fn source_state(ip: IpAddr) -> Result<Option<(u32, u32, bool)>> {
     let map = open_pinned("av_t1")?;
@@ -42,7 +53,7 @@ pub fn source_state(ip: IpAddr) -> Result<Option<(u32, u32, bool)>> {
             let ban_until = crate::rd_u64(&v, 24);
             let strikes = crate::rd_u32(&v, 32);
             let queries = crate::rd_u32(&v, 36);
-            Ok(Some((strikes, queries, ban_until != 0)))
+            Ok(Some((strikes, queries, ban_until > now_ns())))
         }
         None => Ok(None),
     }
@@ -51,7 +62,9 @@ pub fn source_state(ip: IpAddr) -> Result<Option<(u32, u32, bool)>> {
 /// Returns true if an IP currently has a live proven (T2) entry.
 pub fn is_proven(ip: IpAddr) -> Result<bool> {
     let map = open_pinned("av_t2")?;
-    Ok(map.lookup(&crate::addr_bytes(ip), MapFlags::ANY)?.is_some())
+    Ok(map
+        .lookup(&crate::addr_bytes(ip), MapFlags::ANY)?
+        .is_some_and(|v| crate::rd_u64(&v, 0) > now_ns()))
 }
 
 /// Writes the 16-byte DNS-cookie secret and enables cookie validation.
@@ -76,4 +89,16 @@ pub fn unpin_all() -> Result<()> {
         let _ = std::fs::remove_file(&path);
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn clock_moves_forward() {
+        let a = now_ns();
+        std::thread::sleep(std::time::Duration::from_millis(2));
+        assert!(now_ns() >= a + 2_000_000);
+    }
 }
