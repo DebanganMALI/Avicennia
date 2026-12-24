@@ -132,10 +132,10 @@ pub fn flood(
         let id = rng.next() as u16;
         let n = encode_query(&mut dnsbuf, id, &name);
 
-        // Adaptive rotates over many sources; the others use flood_src's per-scenario address.
+        // Adaptive rotates over many reserved test addresses; the others use flood_src's per-scenario address.
         let src = if sc == Scenario::Adaptive {
             let k = (i % distinct) as u32;
-            Ipv4Addr::new(198, 51, 1 + (k / 254) as u8, 1 + (k % 254) as u8)
+            Ipv4Addr::new(198, 19, (k / 254) as u8, 1 + (k % 254) as u8)
         } else {
             flood_src(sc, legit_prefix, &mut rng)
         };
