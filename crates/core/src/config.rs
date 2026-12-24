@@ -70,6 +70,7 @@ impl Mode {
 
 /// Operator-facing policy in queries/sec and bursts, loaded from avicennia.toml.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
 pub struct Policy {
     /// Measured server capacity in queries/sec; pools are shares of it.
     pub capacity_qps: f64,
@@ -137,6 +138,34 @@ impl Default for Policy {
             slip_k: 4,
             learn_in_calm: true,
         }
+    }
+}
+
+impl Policy {
+    /// Rejects values the datapath cannot use sensibly.
+    pub fn validate(&self) -> Result<()> {
+        for (name, share) in [
+            ("proven_share", self.proven_share),
+            ("unknown_share", self.unknown_share),
+        ] {
+            if !(0.0..=1.0).contains(&share) {
+                bail!("{name} must be between 0 and 1, got {share}");
+            }
+        }
+        for (name, rate) in [
+            ("capacity_qps", self.capacity_qps),
+            ("src_qps", self.src_qps),
+            ("src_burst", self.src_burst),
+            ("proven_ttl_secs", self.proven_ttl_secs),
+        ] {
+            if !rate.is_finite() || rate <= 0.0 {
+                bail!("{name} must be above 0, got {rate}");
+            }
+        }
+        if self.promote_min > self.promote_max {
+            bail!("promote_min is larger than promote_max");
+        }
+        Ok(())
     }
 }
 
@@ -321,6 +350,26 @@ mod tests {
         assert!(siege.pfx_ns > guard.pfx_ns);
         // ... but leaves the proven pool untouched.
         assert_eq!(siege.pool_ns[2], guard.pool_ns[2]);
+    }
+
+    #[test]
+    fn partial_policy_uses_defaults() {
+        let p: Policy = toml::from_str("capacity_qps = 5000.0").unwrap();
+        assert_eq!(p.capacity_qps, 5000.0);
+        assert_eq!(p.src_qps, Policy::default().src_qps);
+    }
+
+    #[test]
+    fn unknown_policy_keys_are_rejected() {
+        assert!(toml::from_str::<Policy>("capcity_qps = 5000.0").is_err());
+    }
+
+    #[test]
+    fn bad_values_are_rejected() {
+        assert!(Policy::default().validate().is_ok());
+        for bad in ["proven_share = 1.5", "capacity_qps = 0.0", "src_qps = nan"] {
+            assert!(toml::from_str::<Policy>(bad).unwrap().validate().is_err());
+        }
     }
 
     #[test]
