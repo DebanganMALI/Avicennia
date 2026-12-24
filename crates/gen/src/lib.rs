@@ -277,12 +277,12 @@ pub fn flood_qname(sc: Scenario, rng: &mut Rng, i: u64) -> String {
     }
 }
 
-/// Returns the IPv4 source a spoofed flood packet should claim, by scenario.
+/// Returns the forged IPv4 source for a scenario, from ranges reserved for testing.
 pub fn flood_src(sc: Scenario, legit_prefix: Ipv4Addr, rng: &mut Rng) -> Ipv4Addr {
     let o = legit_prefix.octets();
     match sc {
         Scenario::Distributed | Scenario::WaterTorture => {
-            Ipv4Addr::new(203, 0, rng.below(254) as u8 + 1, rng.below(254) as u8 + 1)
+            Ipv4Addr::new(198, 18, rng.below(254) as u8 + 1, rng.below(254) as u8 + 1)
         }
         Scenario::PrefixSpoof => Ipv4Addr::new(o[0], o[1], o[2], rng.below(254) as u8 + 1),
         _ => Ipv4Addr::new(198, 51, 100, 10),
@@ -363,6 +363,15 @@ mod tests {
         let ip = flood_src(Scenario::PrefixSpoof, Ipv4Addr::new(10, 53, 0, 20), &mut r);
         let o = ip.octets();
         assert_eq!(&o[..3], &[10, 53, 0]);
+    }
+
+    #[test]
+    fn distributed_sources_use_the_benchmark_range() {
+        let mut r = Rng::new(4);
+        for _ in 0..1000 {
+            let ip = flood_src(Scenario::Distributed, Ipv4Addr::new(10, 53, 0, 20), &mut r);
+            assert_eq!(&ip.octets()[..2], &[198, 18]);
+        }
     }
 
     #[test]
