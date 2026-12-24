@@ -72,12 +72,48 @@ counters() {
 	"$AVI" stats --json | python3 -c 'import json,sys; d=json.load(sys.stdin); r=d["ingress"]; print(" ".join(f"{k}={r.get(k,0)}" for k in ("pass_t2","pass_t0","drop_source","drop_heavy","drop_pool","tx_slip","cookie_ok","cookie_stale","t2_unpinned")))'
 }
 
+bad=0
+# Checks one condition over the numbers of the current test.
+check() {
+	if awk "BEGIN { exit !($2) }"; then
+		echo "  ok    $1"
+	else
+		echo "  FAIL  $1 ($2)"
+		bad=$((bad + 1))
+	fi
+}
+
+# One proven source may use its rate for the whole run plus one burst.
+limit=$((400 * (SECS + 1) + 600))
 for mode in cookie-flood pinned-spoof stale-cookie; do
 	"$AVI" down -i "$IFACE" >/dev/null 2>&1
 	"$AVI" up -i "$IFACE" --mode guard --config /tmp/av_rt.toml --no-control >/dev/null || { echo "FAIL: datapath did not attach" >&2; exit 1; }
 	"$AVI" cookie-secret "$SECRET" >/dev/null
 	echo "== $mode (${PPS} pps for ${SECS}s)"
-	ip netns exec "$CLI_NS" timeout 60 python3 -u "$HERE/attack.py" "$mode" --server "$SRV_IP" --secret "$SECRET" --pps "$PPS" --secs "$SECS"
-	echo "COUNTERS mode=$mode $(counters)"
+	out=$(ip netns exec "$CLI_NS" timeout 60 python3 -u "$HERE/attack.py" "$mode" --server "$SRV_IP" --secret "$SECRET" --pps "$PPS" --secs "$SECS")
+	nums=$(counters)
+	echo "$out"
+	echo "COUNTERS mode=$mode $nums"
+	unset flood_sent goodput pass_t2 cookie_ok cookie_stale t2_unpinned
+	for kv in $out $nums; do
+		case "$kv" in
+		flood_sent=* | goodput=* | pass_t2=* | cookie_ok=* | cookie_stale=* | t2_unpinned=*) declare "$kv" ;;
+		esac
+	done
+	check "attack traffic was sent" "${flood_sent:-0} > 0"
+	case "$mode" in
+	cookie-flood)
+		check "a cookie holder stays within its own limit" "${pass_t2:-0} > 0 && ${pass_t2:-0} <= $limit"
+		;;
+	pinned-spoof)
+		check "the real client is still answered" "${goodput:-0} >= 0.95"
+		check "forged packets get no proven treatment" "${pass_t2:-1} <= ${cookie_ok:-0} && ${t2_unpinned:-0} >= 0.9 * ${flood_sent:-1}"
+		;;
+	stale-cookie)
+		check "old cookies prove nothing" "${pass_t2:-1} == 0 && ${cookie_ok:-1} == 0"
+		check "old cookies are recognised" "${cookie_stale:-0} >= 0.9 * ${flood_sent:-1}"
+		;;
+	esac
 	echo
 done
+[ "$bad" -eq 0 ] || { echo "FAIL: $bad check(s) failed" >&2; exit 1; }
