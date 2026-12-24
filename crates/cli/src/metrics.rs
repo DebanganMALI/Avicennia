@@ -41,30 +41,79 @@ pub fn serve(port: u16) -> Result<()> {
     Ok(())
 }
 
+/// Writes the HELP and TYPE lines of one metric.
+fn header(out: &mut String, name: &str, kind: &str, help: &str) {
+    out.push_str(&format!(
+        "# HELP avicennia_{name} {help}\n# TYPE avicennia_{name} {kind}\n"
+    ));
+}
+
 /// Renders the counters in Prometheus exposition format.
 fn metrics_text() -> String {
     let s = Stats::read().unwrap_or_default();
     let o = ObsStats::read().unwrap_or_default();
     let mut out = String::new();
-    out.push_str("# HELP avicennia_queries_total DNS queries seen by tier and reason.\n");
-    out.push_str("# TYPE avicennia_queries_total counter\n");
+    header(
+        &mut out,
+        "ingress_total",
+        "counter",
+        "Ingress packets by outcome.",
+    );
     for name in avi_core::stats::REASONS {
         out.push_str(&format!(
             "avicennia_ingress_total{{reason=\"{name}\"}} {}\n",
             s.get(name)
         ));
     }
+    header(
+        &mut out,
+        "egress_total",
+        "counter",
+        "Server replies by kind.",
+    );
     for name in avi_core::stats::OBS {
         out.push_str(&format!(
             "avicennia_egress_total{{kind=\"{name}\"}} {}\n",
             o.get(name)
         ));
     }
+    header(
+        &mut out,
+        "admitted_total",
+        "counter",
+        "Queries passed to the server.",
+    );
     out.push_str(&format!("avicennia_admitted_total {}\n", s.admitted()));
+    header(
+        &mut out,
+        "blocked_total",
+        "counter",
+        "Queries dropped or slipped.",
+    );
     out.push_str(&format!("avicennia_blocked_total {}\n", s.blocked()));
+    header(
+        &mut out,
+        "nxdomain_ratio",
+        "gauge",
+        "Share of replies that were NXDOMAIN.",
+    );
     out.push_str(&format!(
         "avicennia_nxdomain_ratio {:.4}\n",
         o.nxdomain_ratio()
     ));
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_metric_has_a_type() {
+        let text = metrics_text();
+        for line in text.lines().filter(|l| !l.starts_with('#')) {
+            let name = line.split(['{', ' ']).next().unwrap();
+            assert!(text.contains(&format!("# TYPE {name} ")), "{name}");
+        }
+    }
 }
