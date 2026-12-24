@@ -149,7 +149,11 @@ fn load_policy(path: &Option<PathBuf>) -> Result<Policy> {
         Some(p) => {
             let text =
                 std::fs::read_to_string(p).with_context(|| format!("read {}", p.display()))?;
-            Ok(toml::from_str(&text).context("parse policy toml")?)
+            let policy: Policy = toml::from_str(&text).context("parse policy toml")?;
+            policy
+                .validate()
+                .with_context(|| format!("check {}", p.display()))?;
+            Ok(policy)
         }
         None => Ok(Policy::default()),
     }
