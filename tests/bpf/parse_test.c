@@ -56,6 +56,27 @@ static int build_v4(unsigned char *p, const unsigned char *dns, int dlen, int vl
 	return o + dlen;
 }
 
+/* Builds Eth+IPv6+UDP/53 around a DNS payload; returns total length. */
+static int build_v6(unsigned char *p, const unsigned char *dns, int dlen)
+{
+	int ul = 8 + dlen;
+	memset(p, 0, 62);
+	p[12] = 0x86;
+	p[13] = 0xdd;
+	p[14] = 0x60;
+	p[18] = ul >> 8;
+	p[19] = ul & 0xff;
+	p[20] = 17;
+	p[22] = 0xfd;
+	p[37] = 0x20;
+	p[54] = 0xc0;
+	p[57] = 53;
+	p[58] = ul >> 8;
+	p[59] = ul & 0xff;
+	memcpy(p + 62, dns, dlen);
+	return 62 + dlen;
+}
+
 /* A minimal query for "flood.test" A. */
 static int dns_query(unsigned char *d, int qdcount, int qtype)
 {
@@ -140,6 +161,28 @@ int main(void)
 	int nb = build_v4(pkt2, db, lb, 0);
 	av_parse(0, pkt2, pkt2 + nb, &b, db, 1, 0);
 	CHECK(a.zone == b.zone, "same 2-label zone hashes equal");
+
+	/* An IPv6 query keeps its full source address. */
+	dlen = dns_query(dns, 1, 28);
+	n = build_v6(pkt, dns, dlen);
+	memset(&p, 0, sizeof(p));
+	CHECK(av_parse(0, pkt, pkt + n, &p, dns, 1, 0) == AV_P_DNS, "valid v6 query");
+	CHECK(p.v6 == 1 && p.qtype == 28, "is v6, qtype AAAA");
+	CHECK(p.src.a[0] == 0xfd && p.src.a[15] == 0x20, "v6 source kept");
+
+	/* The EDNS DO bit and DNS cookie are found. */
+	dlen = dns_query(dns, 1, 1);
+	dns[11] = 1;
+	unsigned char opt[] = {0, 0, 41, 0x10, 0, 0, 0, 0x80, 0, 0, 28, 0, 10, 0, 24};
+	memcpy(dns + dlen, opt, sizeof(opt));
+	dlen += sizeof(opt);
+	for (int i = 0; i < 24; i++)
+		dns[dlen++] = 0xa0 + i;
+	n = build_v4(pkt, dns, dlen, 0);
+	memset(&p, 0, sizeof(p));
+	CHECK(av_parse(0, pkt, pkt + n, &p, dns, 1, 0) == AV_P_DNS, "query with cookie");
+	CHECK(p.do_bit == 1, "DO bit seen");
+	CHECK(p.cookie_len == 24 && p.cookie[0] == 0xa0 && p.cookie[23] == 0xb7, "cookie copied");
 
 	printf("%s: %d checks, %d failures\n", fails ? "FAIL" : "PASS", tests, fails);
 	return fails ? 1 : 0;
