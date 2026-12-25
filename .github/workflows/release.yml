@@ -27,7 +27,8 @@ jobs:
         run: |
           mkdir -p dist
           cp target/release/avi target/release/avi-gen target/release/avi-bench dist/
-          cp target/bpf/avicennia.bpf.o dist/
+          cp target/bpf/avicennia.bpf.o configs/avicennia.toml packaging/avicennia@.service LICENSE dist/
+          cp -r LICENSES dist/
           tar -C dist -czf avicennia-${{ github.ref_name }}-x86_64-linux.tar.gz .
       - name: Publish release
         uses: softprops/action-gh-release@v3
