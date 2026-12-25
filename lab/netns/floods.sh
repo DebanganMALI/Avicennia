@@ -9,12 +9,12 @@ SECS="${SECS:-8}"
 QPS="${QPS:-100}"
 read -r -a SHAPES <<<"${SHAPES:-single distributed pulse adaptive prefix-spoof water-torture}"
 trap lab_down EXIT
-lab_up
 
 bad=0
 printf '%-14s %9s %9s %8s %8s  %s\n' flood sent answered success p99_us result
 for shape in "${SHAPES[@]}"; do
-	"$AVI" down -i "$IFACE" >/dev/null 2>&1
+	# A fresh lab each time, so one flood cannot affect the next.
+	lab_up
 	"$AVI" up -i "$IFACE" --config configs/avicennia.toml --seconds $((SECS + 4)) >/tmp/av_ctl.txt 2>&1 &
 	ctl=$!
 	sleep 1
