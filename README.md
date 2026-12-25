@@ -41,6 +41,7 @@ make build
 make test test-c
 make verify              # load through the kernel verifier
 make e2e                 # smoke test on one machine
+make floods redteam      # every flood shape, then attacks on the proof path
 ```
 
 ## Use
@@ -52,7 +53,17 @@ sudo ./target/release/avi why 10.53.0.20
 sudo ./target/release/avi down -i eth1
 ```
 
-Remove `--shadow` to enforce. Policy lives in [`configs/avicennia.toml`](configs/avicennia.toml).
+Remove `--shadow` to enforce. Any setting left out of the policy file keeps its default. Policy lives in [`configs/avicennia.toml`](configs/avicennia.toml).
+
+### Run as a service
+
+```bash
+sudo make install
+sudo systemctl daemon-reload
+sudo systemctl enable --now avicennia@eth1
+```
+
+Stopping the service detaches the filter.
 
 | Command | Purpose |
 |---|---|
