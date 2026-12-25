@@ -45,7 +45,7 @@ lab_up() {
 import socket, sys, struct, select
 ip = sys.argv[1]
 s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.bind((ip, 53))
-t = socket.socket(socket.AF_INET, socket.SOCK_STREAM); t.bind((ip, 53)); t.listen(32); t.setblocking(False)
+t = socket.socket(socket.AF_INET, socket.SOCK_STREAM); t.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); t.bind((ip, 53)); t.listen(32); t.setblocking(False)
 def answer(q): return q[:2] + b'\x81\x80' + q[4:6] + q[4:6] + b'\x00\x00\x00\x00' + q[12:]
 while True:
     r,_,_ = select.select([s,t],[],[],1.0)
@@ -55,7 +55,7 @@ while True:
             if len(d) >= 12: s.sendto(answer(d), a)
         else:
             try:
-                c,_ = t.accept(); h = c.recv(2)
+                c,_ = t.accept(); c.settimeout(1); h = c.recv(2)
                 if len(h)==2:
                     q = c.recv(struct.unpack('!H',h)[0]); r2 = answer(q)
                     c.sendall(struct.pack('!H',len(r2)) + r2)
@@ -65,4 +65,5 @@ PY
 	python3 /tmp/av_dns.py "$SRV_IP" &
 	DNS_PID=$!
 	sleep 1
+	kill -0 "$DNS_PID" 2>/dev/null || fail "test DNS server did not start"
 }
