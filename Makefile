@@ -13,7 +13,7 @@ BPF_CFLAGS := -O2 -g -Wall -Werror -target bpf -mcpu=v3 -D__TARGET_ARCH_$(ARCH) 
 SH_FILES := $(shell find lab -name '*.sh')
 PIN_TEST := /sys/fs/bpf/avicennia_verify
 
-.PHONY: help setup net check build bpf rust test test-c verify fmt lint lint-rust lint-sh e2e redteam fuzz clean
+.PHONY: help setup net check build bpf rust test test-c verify fmt lint lint-rust lint-sh e2e floods redteam fuzz install clean
 
 help: ## Show targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
@@ -46,9 +46,14 @@ test-c: ## Run userspace tests of the datapath headers
 	$(BPF_OUT)/parse_test
 	$(CLANG) -O1 -g -I/usr/include/$(MULTIARCH) -Ibpf -o $(BPF_OUT)/window_test tests/bpf/window_test.c
 	$(BPF_OUT)/window_test
+	$(CLANG) -O1 -g -I/usr/include/$(MULTIARCH) -Ibpf -o $(BPF_OUT)/siphash_test tests/bpf/siphash_test.c
+	$(BPF_OUT)/siphash_test
 
 e2e: build ## Single-host netns smoke test (needs root)
 	sudo bash lab/netns/e2e.sh
+
+floods: build ## Run every flood shape against the live controller (needs root)
+	sudo bash lab/netns/floods.sh
 
 redteam: build ## Red-team the proof path: cookie flood, pinned spoof, stale cookie (needs root)
 	sudo bash lab/redteam/redteam.sh
@@ -73,6 +78,11 @@ lint-rust: ## Check Rust formatting and clippy
 
 lint-sh: ## Check shell scripts
 	shellcheck $(SH_FILES)
+
+install: ## Install avi, its policy and the systemd unit (run make build first)
+	install -Dm755 target/release/avi $(DESTDIR)/usr/local/sbin/avi
+	test -e $(DESTDIR)/etc/avicennia.toml || install -Dm644 configs/avicennia.toml $(DESTDIR)/etc/avicennia.toml
+	install -Dm644 packaging/avicennia@.service $(DESTDIR)/etc/systemd/system/avicennia@.service
 
 clean: ## Remove build output
 	cargo clean
