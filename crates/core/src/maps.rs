@@ -78,6 +78,22 @@ pub fn write_secret(key: &[u8; 16], enabled: bool) -> Result<()> {
     Ok(())
 }
 
+/// Records one directly attached network, given any address in it and its prefix length.
+pub fn add_local_net(ip: IpAddr, prefix: u32) -> Result<()> {
+    open_pinned("av_local")?
+        .update(&lpm_key(ip, prefix), &1u32.to_ne_bytes(), MapFlags::ANY)
+        .context("write av_local")
+}
+
+/// LPM key in the IPv4-mapped form the datapath uses.
+fn lpm_key(ip: IpAddr, prefix: u32) -> [u8; 20] {
+    let bits = if ip.is_ipv4() { 96 + prefix } else { prefix };
+    let mut key = [0u8; 20];
+    key[..4].copy_from_slice(&bits.to_ne_bytes());
+    key[4..].copy_from_slice(&crate::addr_bytes(ip));
+    key
+}
+
 /// Unpins every Avicennia map, detaching the datapath state.
 pub fn unpin_all() -> Result<()> {
     let dir = Path::new(PIN_DIR);
@@ -94,6 +110,15 @@ pub fn unpin_all() -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn lpm_key_maps_v4_prefixes() {
+        let k = lpm_key("10.80.0.1".parse().unwrap(), 24);
+        assert_eq!(k[..4], 120u32.to_ne_bytes());
+        assert_eq!(k[16..], [10, 80, 0, 1]);
+        let k = lpm_key("fd53::10".parse().unwrap(), 64);
+        assert_eq!(k[..4], 64u32.to_ne_bytes());
+    }
 
     #[test]
     fn clock_moves_forward() {

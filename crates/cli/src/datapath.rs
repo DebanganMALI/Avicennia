@@ -1,14 +1,15 @@
 //! Attaches and detaches the XDP program and the tc-egress observer, keeping maps pinned.
 #![allow(unsafe_code)]
 
-use std::ffi::CString;
+use std::ffi::{CStr, CString};
+use std::net::IpAddr;
 use std::path::Path;
 
 use anyhow::{Context, Result, bail};
 use libbpf_rs::{Object, ObjectBuilder, TC_EGRESS, TcHookBuilder, Xdp, XdpFlags};
 use std::os::fd::AsFd;
 
-use avi_core::{PIN_DIR, ensure_pin_dir};
+use avi_core::{PIN_DIR, ensure_pin_dir, maps};
 
 /// Resolves an interface name to its index.
 pub fn ifindex(name: &str) -> Result<i32> {
@@ -79,9 +80,62 @@ pub fn attach(iface: &str, obj_bytes: &[u8]) -> Result<()> {
     hook.create().ok(); // clsact may already exist; ignore.
     hook.attach().context("attach tc egress observer")?;
 
+    for (ip, prefix) in local_nets(iface)? {
+        maps::add_local_net(ip, prefix)?;
+    }
+
     // Programs stay attached in the kernel after this object drops.
     std::mem::forget(obj);
     Ok(())
+}
+
+/// Lists the networks directly attached to an interface as (address, prefix length).
+fn local_nets(iface: &str) -> Result<Vec<(IpAddr, u32)>> {
+    let mut nets = Vec::new();
+    let mut head = std::ptr::null_mut();
+    if unsafe { libc::getifaddrs(&mut head) } != 0 {
+        return Err(std::io::Error::last_os_error()).context("list interface addresses");
+    }
+    let mut cur = head;
+    while !cur.is_null() {
+        let ifa = unsafe { &*cur };
+        cur = ifa.ifa_next;
+        let name = unsafe { CStr::from_ptr(ifa.ifa_name) };
+        if name.to_bytes() != iface.as_bytes() {
+            continue;
+        }
+        if let (Some(ip), Some(mask)) = (sock_ip(ifa.ifa_addr), sock_ip(ifa.ifa_netmask)) {
+            nets.push((ip, mask_bits(mask)));
+        }
+    }
+    unsafe { libc::freeifaddrs(head) };
+    Ok(nets)
+}
+
+/// Reads the IP out of a sockaddr, or None for other families.
+fn sock_ip(sa: *const libc::sockaddr) -> Option<IpAddr> {
+    if sa.is_null() {
+        return None;
+    }
+    match unsafe { (*sa).sa_family } as i32 {
+        libc::AF_INET => {
+            let v4 = unsafe { &*(sa as *const libc::sockaddr_in) };
+            Some(IpAddr::from(v4.sin_addr.s_addr.to_ne_bytes()))
+        }
+        libc::AF_INET6 => {
+            let v6 = unsafe { &*(sa as *const libc::sockaddr_in6) };
+            Some(IpAddr::from(v6.sin6_addr.s6_addr))
+        }
+        _ => None,
+    }
+}
+
+/// Prefix length of a netmask.
+fn mask_bits(mask: IpAddr) -> u32 {
+    match mask {
+        IpAddr::V4(m) => u32::from(m).leading_ones(),
+        IpAddr::V6(m) => u128::from(m).leading_ones(),
+    }
 }
 
 /// Detaches the XDP program and the tc egress observer.
@@ -109,4 +163,15 @@ fn detach_xdp(idx: i32) -> Result<()> {
         libbpf_sys::bpf_xdp_detach(idx, 0, std::ptr::null());
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn loopback_is_a_local_net() {
+        let nets = local_nets("lo").unwrap();
+        assert!(nets.contains(&("127.0.0.1".parse().unwrap(), 8)));
+    }
 }
