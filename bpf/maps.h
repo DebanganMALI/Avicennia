@@ -12,6 +12,7 @@
 /* Slots after the three tier pools. */
 #define AV_POOL_PROMO 3
 #define AV_POOL_FIXED 4
+#define AV_POOL_LOCAL 5
 #define AV_POOL_SLOTS 8
 
 struct {
@@ -136,6 +137,16 @@ struct {
 	__uint(map_flags, BPF_F_NO_PREALLOC);
 	__uint(pinning, LIBBPF_PIN_BY_NAME);
 } av_deny SEC(".maps");
+
+/* Networks directly attached to the protected interface. */
+struct {
+	__uint(type, BPF_MAP_TYPE_LPM_TRIE);
+	__uint(max_entries, 64);
+	__type(key, struct av_lpm_key);
+	__type(value, __u32);
+	__uint(map_flags, BPF_F_NO_PREALLOC);
+	__uint(pinning, LIBBPF_PIN_BY_NAME);
+} av_local SEC(".maps");
 
 struct {
 	__uint(type, BPF_MAP_TYPE_PERCPU_ARRAY);

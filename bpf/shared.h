@@ -71,6 +71,7 @@ enum av_reason {
 	AV_COOKIE_OK,
 	AV_COOKIE_STALE,
 	AV_T2_UNPINNED,
+	AV_DROP_LOCAL,
 	AV_REASON_MAX,
 };
 

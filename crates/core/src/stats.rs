@@ -6,7 +6,7 @@ use crate::maps::open_pinned;
 use crate::percpu_sum;
 
 /// Ingress reason names, index-aligned with enum av_reason.
-pub const REASONS: [&str; 29] = [
+pub const REASONS: [&str; 30] = [
     "pass_non_dns",
     "pass_tcp",
     "pass_frag",
@@ -36,6 +36,7 @@ pub const REASONS: [&str; 29] = [
     "cookie_ok",
     "cookie_stale",
     "t2_unpinned",
+    "drop_local",
 ];
 
 /// Egress observer counter names, index-aligned with enum av_obs.
@@ -93,6 +94,7 @@ impl Stats {
             "drop_prefix",
             "drop_pool",
             "drop_heavy",
+            "drop_local",
         ]
         .iter()
         .map(|n| self.get(n))
@@ -144,7 +146,7 @@ mod tests {
     #[test]
     fn reason_count_matches_enum() {
         // enum av_reason has AV_REASON_MAX entries before the sentinel.
-        assert_eq!(REASONS.len(), 29);
+        assert_eq!(REASONS.len(), 30);
     }
 
     #[test]
