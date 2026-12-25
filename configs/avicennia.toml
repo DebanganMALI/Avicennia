@@ -17,5 +17,5 @@ proven_ttl_secs = 300.0
 cost_any = 8                # cost multipliers: ANY, DO bit, large-response qtypes
 cost_do = 2
 cost_big = 3
-slip_k = 2                  # 1-in-k over-budget unknown queries gets a TC reply (0 disables)
+slip_k = 2                  # 1-in-k over-budget unknown queries gets a TC reply (0 disables; unknown local clients need it)
 learn_in_calm = true

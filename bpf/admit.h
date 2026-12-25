@@ -10,10 +10,6 @@
 #include "sketch.h"
 #include "verdict.h"
 
-/* All unknown local sources together get 50 queries/s with a burst of 10. */
-#define AV_LOCAL_NS 20000000ULL
-#define AV_LOCAL_BURST_NS 200000000ULL
-
 /* Promotes a well-behaved unknown source to T1 if the promotion budget allows. */
 static __always_inline void av_promote(const struct av_config *cfg, const struct av_pkt *p,
 				       __u64 now)
@@ -121,13 +117,9 @@ int avicennia_xdp(struct xdp_md *ctx)
 		return XDP_PASS;
 	}
 
-	/* Replies to forged neighbours wait for ARP or NDP and can fill the server's send queue. */
-	if (tier == AV_T0 && bpf_map_lookup_elem(&av_local, &lk)) {
-		__u32 slot = AV_POOL_LOCAL;
-		__u64 *local = bpf_map_lookup_elem(&av_pools, &slot);
-		if (local && !av_gcra(local, now, AV_LOCAL_NS, AV_LOCAL_BURST_NS))
-			return av_reject(ctx, cfg, &p, AV_DROP_LOCAL, 1);
-	}
+	/* A reply to a forged neighbour waits for ARP or NDP and blocks the server, so prove by TCP. */
+	if (tier == AV_T0 && bpf_map_lookup_elem(&av_local, &lk))
+		return av_reject(ctx, cfg, &p, AV_DROP_LOCAL, 1);
 
 	/* GUARD / SIEGE: heavy unknowns, per-source, per-prefix, then the tier pool. */
 	if (tier == AV_T0 && cfg->t0_heavy && cur_est > cfg->t0_heavy)

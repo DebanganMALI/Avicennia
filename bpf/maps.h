@@ -12,7 +12,6 @@
 /* Slots after the three tier pools. */
 #define AV_POOL_PROMO 3
 #define AV_POOL_FIXED 4
-#define AV_POOL_LOCAL 5
 #define AV_POOL_SLOTS 8
 
 struct {

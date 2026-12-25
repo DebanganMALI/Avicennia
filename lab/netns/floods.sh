@@ -10,6 +10,13 @@ QPS="${QPS:-100}"
 read -r -a SHAPES <<<"${SHAPES:-single distributed pulse adaptive prefix-spoof water-torture}"
 trap lab_down EXIT
 
+# Shows whether the DNS server is stuck behind unanswered neighbours.
+server_state() {
+	echo "server: wait=$(cat "/proc/$DNS_PID/wchan") unresolved=$(ip neigh show dev "$IFACE" | grep -c INCOMPLETE)"
+	ip neigh show "$CLI_IP" dev "$IFACE"
+	ss -uanm "src $SRV_IP and sport = :53"
+}
+
 bad=0
 printf '%-14s %9s %9s %8s %8s  %s\n' flood sent answered success p99_us result
 for shape in "${SHAPES[@]}"; do
@@ -19,6 +26,7 @@ for shape in "${SHAPES[@]}"; do
 	ctl=$!
 	sleep 1
 	"$AVI" stats >/dev/null 2>&1 || { cat /tmp/av_ctl.txt; fail "datapath did not attach"; }
+	(sleep $((SECS / 2)) && server_state >/tmp/av_state.txt 2>&1) &
 	out=$(ip netns exec "$CLI_NS" "$GEN" run --server "$SRV_IP" --scenario "$shape" --pps "$PPS" --probe-qps "$QPS" --secs "$SECS" --seed 1)
 	wait "$ctl"
 	# Pass needs 95% success and at least half the queries a healthy server would answer.
@@ -32,6 +40,7 @@ for shape in "${SHAPES[@]}"; do
 		bad=$((bad + 1))
 		"$AVI" stats
 		grep '^mode' /tmp/av_ctl.txt
+		cat /tmp/av_state.txt
 	}
 done
 [ "$bad" -eq 0 ] || fail "$bad flood shape(s) hurt the legitimate client"
