@@ -243,11 +243,12 @@ fn stats(json: bool) -> Result<()> {
     println!("admitted      : {}", s.admitted());
     println!("blocked       : {}", s.blocked());
     println!(
-        "  drops       : source={} prefix={} pool={} heavy={} banned={} deny={} malformed={}",
+        "  drops       : source={} prefix={} pool={} heavy={} local={} banned={} deny={} malformed={}",
         s.get("drop_source"),
         s.get("drop_prefix"),
         s.get("drop_pool"),
         s.get("drop_heavy"),
+        s.get("drop_local"),
         s.get("drop_banned"),
         s.get("drop_deny"),
         s.get("drop_malformed")
