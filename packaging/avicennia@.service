@@ -1,0 +1,17 @@
+[Unit]
+Description=Avicennia DNS flood defence on %i
+Documentation=https://github.com/DebanganMALI/Avicennia
+BindsTo=sys-subsystem-net-devices-%i.device
+After=sys-subsystem-net-devices-%i.device network.target
+
+[Service]
+ExecStart=/usr/local/sbin/avi up -i %i --config /etc/avicennia.toml
+ExecStopPost=/usr/local/sbin/avi down -i %i
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=yes
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target
