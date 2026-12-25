@@ -28,6 +28,9 @@ jobs:
         run: make build
       - name: Smoke test
         run: uname -r && make e2e
+      - name: Every flood shape
+        if: success() || failure()
+        run: make floods
       - name: Red-team checks
         if: success() || failure()
         run: make redteam
